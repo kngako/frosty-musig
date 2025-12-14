@@ -60,13 +60,13 @@ def nested_frost_sign(
         if k_1_ == 0:  # treat zero exactly like any other bad input
             raise ValueError
     except ValueError as e:
-        raise ValueError("first secnonce value is out of range.") from e
+        raise ValueError("coordinator secnonce value is out of range.") from e
     try:
         k_2_ = Scalar.from_bytes_checked(secnonce[32:64])
         if k_2_ == 0:  # treat zero exactly like any other bad input
             raise ValueError
     except ValueError as e:
-        raise ValueError("second secnonce value is out of range.") from e
+        raise ValueError("user secnonce value is out of range.") from e
 
     # Overwrite the secnonce argument with zeros such that subsequent calls of
     # sign with the same secnonce raise a ValueError.
@@ -131,50 +131,50 @@ def nested_frost_partial_sig_agg(
 
 
 def demo():
-    frost_first_total_participants = 3
-    frost_first_threshold = 2
+    frost_coordinator_total_participants = 3
+    frost_coordinator_threshold = 2
 
-    frost_second_total_participants = 3
-    frost_second_threshold = 2
+    frost_user_total_participants = 3
+    frost_user_threshold = 2
     print("FROST + MuSig2 Key Generation Demo")
     print("=" * 50)
 
-    # Step 1: FROST First key generation
-    print("\n1. FROST First Key Generation")
+    # Step 1: FROST coordinator key generation
+    print("\n1. FROST coordinator Key Generation")
     print("-" * 30)
-    frost_first_pk, frost_first_identifiers, frost_first_ser_secshares, frost_first_ser_pubshares = (
+    frost_coordinator_pk, frost_coordinator_identifiers, frost_coordinator_ser_secshares, frost_coordinator_ser_pubshares = (
         generate_frost_keys(
-            frost_first_total_participants,  # max_participants
-            frost_first_threshold,  # min_participants
+            frost_coordinator_total_participants,  # max_participants
+            frost_coordinator_threshold,  # min_participants
         )
     )
-    print("FROST First Key Generation Complete")
+    print("FROST coordinator Key Generation Complete")
     print("=" * 50)
-    print(f"Threshold: {frost_first_threshold} of {frost_first_total_participants}")
-    print(f"Group Public Key: {frost_first_pk.hex()}")
-    print(f"Number of shares: {len(frost_first_ser_secshares)}")
-    print(f"Participant IDs: {frost_first_identifiers}")
+    print(f"Threshold: {frost_coordinator_threshold} of {frost_coordinator_total_participants}")
+    print(f"Group Public Key: {frost_coordinator_pk.hex()}")
+    print(f"Number of shares: {len(frost_coordinator_ser_secshares)}")
+    print(f"Participant IDs: {frost_coordinator_identifiers}")
 
-    # Step 2: FROST Second key generation
-    print("\n1. FROST Second Key Generation")
+    # Step 2: FROST user key generation
+    print("\n1. FROST user Key Generation")
     print("-" * 30)
-    frost_second_pk, frost_second_identifiers, frost_second_ser_secshares, frost_second_ser_pubshares = (
+    frost_user_pk, frost_user_identifiers, frost_user_ser_secshares, frost_user_ser_pubshares = (
         generate_frost_keys(
-            frost_second_total_participants,  # max_participants
-            frost_second_threshold,  # min_participants
+            frost_user_total_participants,  # max_participants
+            frost_user_threshold,  # min_participants
         )
     )
-    print("FROST Second Key Generation Complete")
+    print("FROST user Key Generation Complete")
     print("=" * 50)
-    print(f"Threshold: {frost_second_threshold} of {frost_second_total_participants}")
-    print(f"Group Public Key: {frost_second_pk.hex()}")
-    print(f"Number of shares: {len(frost_second_ser_secshares)}")
-    print(f"Participant IDs: {frost_second_identifiers}")
+    print(f"Threshold: {frost_user_threshold} of {frost_user_total_participants}")
+    print(f"Group Public Key: {frost_user_pk.hex()}")
+    print(f"Number of shares: {len(frost_user_ser_secshares)}")
+    print(f"Participant IDs: {frost_user_identifiers}")
 
     # Step 3: MuSig2 key aggregation
     print("\n3. MuSig2 Key Aggregation")
     print("-" * 30)
-    key_agg_ctx = key_agg([frost_first_pk, frost_second_pk]) # We may want to order these Lexicographically?
+    key_agg_ctx = key_agg([frost_coordinator_pk, frost_user_pk]) # We may want to order these Lexicographically?
     print("Aggregated key created successfully")
     agg_bytes = musig_cbytes(key_agg_ctx.Q)
     print(f"Public Key: {agg_bytes.hex()}")
@@ -190,64 +190,64 @@ def demo():
     print(f"Message hash: {message.hex()}")
 
     # Generate FROST nonces for a signing quorum (2 of 3)
-    frost_first_signing_quorum = [0, 2]  # Use participants 0 and 2 (0-indexed)
-    print(f"FROST First signing quorum: participants {frost_first_signing_quorum}")
-    frost_first_secnonce_0, frost_first_pubnonce_0 = frost_nonce_gen(
-        frost_first_ser_secshares[0], frost_first_ser_pubshares[0], agg_xonly, message, agg_bytes
+    frost_coordinator_signing_quorum = [0, 2]  # Use participants 0 and 2 (0-indexed)
+    print(f"FROST coordinator signing quorum: participants {frost_coordinator_signing_quorum}")
+    frost_coordinator_secnonce_0, frost_coordinator_pubnonce_0 = frost_nonce_gen(
+        frost_coordinator_ser_secshares[0], frost_coordinator_ser_pubshares[0], agg_xonly, message, agg_bytes
     )
-    frost_first_secnonce_2, frost_first_pubnonce_2 = frost_nonce_gen(
-        frost_first_ser_secshares[2], frost_first_ser_pubshares[2], agg_xonly, message, agg_bytes
+    frost_coordinator_secnonce_2, frost_coordinator_pubnonce_2 = frost_nonce_gen(
+        frost_coordinator_ser_secshares[2], frost_coordinator_ser_pubshares[2], agg_xonly, message, agg_bytes
     )
-    frost_first_aggnonce = frost_nonce_agg([frost_first_pubnonce_0, frost_first_pubnonce_2], frost_first_signing_quorum)
-    print(f"FROST First aggregate nonce generated: {frost_first_aggnonce.hex()}")
-    frost_first_signing_pubshares = [frost_first_ser_pubshares[0], frost_first_ser_pubshares[2]]
-    frost_first_session_ctx = FrostSessionContext(
-        frost_first_aggnonce,
-        frost_first_signing_quorum,
-        frost_first_signing_pubshares,
+    frost_coordinator_aggnonce = frost_nonce_agg([frost_coordinator_pubnonce_0, frost_coordinator_pubnonce_2], frost_coordinator_signing_quorum)
+    print(f"FROST coordinator aggregate nonce generated: {frost_coordinator_aggnonce.hex()}")
+    frost_coordinator_signing_pubshares = [frost_coordinator_ser_pubshares[0], frost_coordinator_ser_pubshares[2]]
+    frost_coordinator_session_ctx = FrostSessionContext(
+        frost_coordinator_aggnonce,
+        frost_coordinator_signing_quorum,
+        frost_coordinator_signing_pubshares,
         [],
         [],  # No tweaks
         message,
     )
-    (_, _, _, b_frost_first, _, _) = frost_get_session_values(frost_first_session_ctx)
-    frost_first_r_2 = frost_cpoint(frost_first_aggnonce[33:])
-    tweaked_frost_first_r_2 = b_frost_first * frost_first_r_2
-    tweaked_frost_first_aggnonce = (
-        frost_first_aggnonce[:33] + tweaked_frost_first_r_2.to_bytes_compressed()
+    (_, _, _, b_frost_coordinator, _, _) = frost_get_session_values(frost_coordinator_session_ctx)
+    frost_coordinator_r_2 = frost_cpoint(frost_coordinator_aggnonce[33:])
+    tweaked_frost_coordinator_r_2 = b_frost_coordinator * frost_coordinator_r_2
+    tweaked_frost_coordinator_aggnonce = (
+        frost_coordinator_aggnonce[:33] + tweaked_frost_coordinator_r_2.to_bytes_compressed()
     )
-    print(f"b_frost_first: {b_frost_first}")
-    print(f"tweaked_frost_first_aggnonce: {tweaked_frost_first_aggnonce.hex()}")
+    print(f"b_frost_coordinator: {b_frost_coordinator}")
+    print(f"tweaked_frost_coordinator_aggnonce: {tweaked_frost_coordinator_aggnonce.hex()}")
 
     # Generate FROST nonces for a signing quorum (2 of 3)
-    frost_second_signing_quorum = [0, 2]  # Use participants 0 and 2 (0-indexed)
-    print(f"FROST Second signing quorum: participants {frost_second_signing_quorum}")
-    frost_second_secnonce_0, frost_second_pubnonce_0 = frost_nonce_gen(
-        frost_second_ser_secshares[0], frost_second_ser_pubshares[0], agg_xonly, message, agg_bytes
+    frost_user_signing_quorum = [0, 2]  # Use participants 0 and 2 (0-indexed)
+    print(f"FROST user signing quorum: participants {frost_user_signing_quorum}")
+    frost_user_secnonce_0, frost_user_pubnonce_0 = frost_nonce_gen(
+        frost_user_ser_secshares[0], frost_user_ser_pubshares[0], agg_xonly, message, agg_bytes
     )
-    frost_second_secnonce_2, frost_second_pubnonce_2 = frost_nonce_gen(
-        frost_second_ser_secshares[2], frost_second_ser_pubshares[2], agg_xonly, message, agg_bytes
+    frost_user_secnonce_2, frost_user_pubnonce_2 = frost_nonce_gen(
+        frost_user_ser_secshares[2], frost_user_ser_pubshares[2], agg_xonly, message, agg_bytes
     )
-    frost_second_aggnonce = frost_nonce_agg([frost_second_pubnonce_0, frost_second_pubnonce_2], frost_second_signing_quorum)
-    print(f"FROST Second aggregate nonce generated: {frost_second_aggnonce.hex()}")
-    frost_second_signing_pubshares = [frost_second_ser_pubshares[0], frost_second_ser_pubshares[2]]
-    frost_second_session_ctx = FrostSessionContext(
-        frost_second_aggnonce,
-        frost_second_signing_quorum,
-        frost_second_signing_pubshares,
+    frost_user_aggnonce = frost_nonce_agg([frost_user_pubnonce_0, frost_user_pubnonce_2], frost_user_signing_quorum)
+    print(f"FROST user aggregate nonce generated: {frost_user_aggnonce.hex()}")
+    frost_user_signing_pubshares = [frost_user_ser_pubshares[0], frost_user_ser_pubshares[2]]
+    frost_user_session_ctx = FrostSessionContext(
+        frost_user_aggnonce,
+        frost_user_signing_quorum,
+        frost_user_signing_pubshares,
         [],
         [],  # No tweaks
         message,
     )
-    (_, _, _, b_frost_second, _, _) = frost_get_session_values(frost_second_session_ctx)
-    frost_second_r_2 = frost_cpoint(frost_second_aggnonce[33:])
-    tweaked_frost_second_r_2 = b_frost_second * frost_second_r_2
-    tweaked_frost_second_aggnonce = (
-            frost_second_aggnonce[:33] + tweaked_frost_second_r_2.to_bytes_compressed()
+    (_, _, _, b_frost_user, _, _) = frost_get_session_values(frost_user_session_ctx)
+    frost_user_r_2 = frost_cpoint(frost_user_aggnonce[33:])
+    tweaked_frost_user_r_2 = b_frost_user * frost_user_r_2
+    tweaked_frost_user_aggnonce = (
+            frost_user_aggnonce[:33] + tweaked_frost_user_r_2.to_bytes_compressed()
     )
-    print(f"b_frost_second: {b_frost_second}")
-    print(f"tweaked_frost_second_aggnonce: {tweaked_frost_second_aggnonce.hex()}")
+    print(f"b_frost_user: {b_frost_user}")
+    print(f"tweaked_frost_user_aggnonce: {tweaked_frost_user_aggnonce.hex()}")
 
-    musig_aggnonce = musig_nonce_agg([tweaked_frost_first_aggnonce, tweaked_frost_second_aggnonce])
+    musig_aggnonce = musig_nonce_agg([tweaked_frost_coordinator_aggnonce, tweaked_frost_user_aggnonce])
     print(f"MuSig2 aggregate nonce generated: {musig_aggnonce.hex()}")
 
     # Step 5: Signing
@@ -255,38 +255,38 @@ def demo():
     print("-" * 30)
     musig_session_ctx = MusigSessionContext(
         musig_aggnonce,
-        [frost_first_pk, frost_second_pk],
+        [frost_coordinator_pk, frost_user_pk],
         [],
         [],  # No tweaks
         message,
     )
 
-    # Sign frost first...
-    psig_frost_first_0 = nested_frost_sign(
-        frost_first_secnonce_0, frost_first_ser_secshares[0], 0, frost_first_session_ctx, musig_session_ctx
+    # Sign frost coordinator...
+    psig_frost_coordinator_0 = nested_frost_sign(
+        frost_coordinator_secnonce_0, frost_coordinator_ser_secshares[0], 0, frost_coordinator_session_ctx, musig_session_ctx
     )
-    psig_frost_first_2 = nested_frost_sign(
-        frost_first_secnonce_2, frost_first_ser_secshares[2], 2, frost_first_session_ctx, musig_session_ctx
+    psig_frost_coordinator_2 = nested_frost_sign(
+        frost_coordinator_secnonce_2, frost_coordinator_ser_secshares[2], 2, frost_coordinator_session_ctx, musig_session_ctx
     )
-    frost_first_psig_agg = nested_frost_partial_sig_agg(
-        [psig_frost_first_0, psig_frost_first_2], [0, 2], frost_first_session_ctx, musig_session_ctx
-    )
-    print("FROST signature generated successfully")
-    print(f"FROST signature: {frost_first_psig_agg.hex()}")
-
-    psig_frost_second_1 = nested_frost_sign(
-        frost_second_secnonce_0, frost_second_ser_secshares[0], 0, frost_second_session_ctx, musig_session_ctx
-    )
-    psig_frost_second_2 = nested_frost_sign(
-        frost_second_secnonce_2, frost_second_ser_secshares[2], 2, frost_second_session_ctx, musig_session_ctx
-    )
-    frost_second_psig_agg = nested_frost_partial_sig_agg(
-        [psig_frost_second_1, psig_frost_second_2], [0, 2], frost_second_session_ctx, musig_session_ctx
+    frost_coordinator_psig_agg = nested_frost_partial_sig_agg(
+        [psig_frost_coordinator_0, psig_frost_coordinator_2], [0, 2], frost_coordinator_session_ctx, musig_session_ctx
     )
     print("FROST signature generated successfully")
-    print(f"FROST signature: {frost_second_psig_agg.hex()}")
+    print(f"FROST signature: {frost_coordinator_psig_agg.hex()}")
 
-    sig = musig_partial_sig_agg([frost_first_psig_agg, frost_second_psig_agg], musig_session_ctx)
+    psig_frost_user_1 = nested_frost_sign(
+        frost_user_secnonce_0, frost_user_ser_secshares[0], 0, frost_user_session_ctx, musig_session_ctx
+    )
+    psig_frost_user_2 = nested_frost_sign(
+        frost_user_secnonce_2, frost_user_ser_secshares[2], 2, frost_user_session_ctx, musig_session_ctx
+    )
+    frost_user_psig_agg = nested_frost_partial_sig_agg(
+        [psig_frost_user_1, psig_frost_user_2], [0, 2], frost_user_session_ctx, musig_session_ctx
+    )
+    print("FROST signature generated successfully")
+    print(f"FROST signature: {frost_user_psig_agg.hex()}")
+
+    sig = musig_partial_sig_agg([frost_coordinator_psig_agg, frost_user_psig_agg], musig_session_ctx)
     print("MuSig2 signature generated successfully")
     print(f"MuSig2 signature: {sig.hex()}")
     print("=" * 50)
